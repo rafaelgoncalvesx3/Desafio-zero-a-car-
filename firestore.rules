@@ -1,0 +1,497 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidDateKey(dateStr) {
+      return dateStr is string && dateStr.size() == 10 && dateStr.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalUrl(data, field) {
+      return !(field in data) || (data[field] is string && data[field].size() <= 500);
+    }
+
+    function isOptionalStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isMember(challengeId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/challenges/$(challengeId)/members/$(request.auth.uid));
+    }
+
+    function isChallengeOwner(challengeId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/challenges/$(challengeId))
+        && get(/databases/$(database)/documents/challenges/$(challengeId)).data.createdBy == request.auth.uid;
+    }
+
+    // ---------- Entity Validation Blueprints (Pillar 2) ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'photoUrl', 'defaultMotivation', 'email', 'updatedAt'])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && isOptionalUrl(data, 'photoUrl')
+        && isOptionalStr(data, 'defaultMotivation', 240)
+        && isOptionalStr(data, 'email', 120)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserChallengeItem(data, challengeId) {
+      return data.keys().hasAll(['challengeId', 'title', 'inviteCode', 'role', 'startDate', 'joinedAt'])
+        && data.keys().hasOnly(['challengeId', 'title', 'inviteCode', 'role', 'startDate', 'joinedAt'])
+        && data.challengeId is string
+        && data.challengeId == challengeId
+        && isValidId(data.challengeId)
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 80
+        && isValidInviteCode(data.inviteCode)
+        && data.role in ['owner', 'member']
+        && isValidDateKey(data.startDate)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidChallengeInvite(data, inviteCode) {
+      return data.keys().hasAll(['inviteCode', 'challengeId', 'title', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['inviteCode', 'challengeId', 'title', 'createdBy', 'createdAt'])
+        && data.inviteCode == inviteCode
+        && isValidInviteCode(data.inviteCode)
+        && isValidId(data.challengeId)
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 80
+        && data.createdBy is string
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidChallenge(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'rules', 'startDate',
+          'durationDays', 'inviteCode', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'rules', 'startDate',
+          'durationDays', 'inviteCode', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 80
+        && data.description is string
+        && data.description.size() <= 300
+        && data.rules is string
+        && data.rules.size() <= 500
+        && isValidDateKey(data.startDate)
+        && data.durationDays is int
+        && data.durationDays >= 7
+        && data.durationDays <= 90
+        && isValidInviteCode(data.inviteCode)
+        && data.createdBy is string
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidChallengeMember(data, memberId) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'role', 'inviteCode', 'motivation',
+          'cleanDays', 'resistedDays', 'slippedDays', 'currentStreak',
+          'bestStreak', 'totalCheckIns', 'cheersGiven', 'lastCheckInDate',
+          'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'photoUrl', 'role', 'inviteCode', 'motivation',
+          'cleanDays', 'resistedDays', 'slippedDays', 'currentStreak',
+          'bestStreak', 'totalCheckIns', 'cheersGiven', 'lastCheckInDate',
+          'joinedAt', 'updatedAt'
+        ])
+        && data.userId == memberId
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && isOptionalUrl(data, 'photoUrl')
+        && data.role in ['owner', 'member']
+        && isValidInviteCode(data.inviteCode)
+        && data.motivation is string
+        && data.motivation.size() <= 240
+        && data.cleanDays is int && data.cleanDays >= 0 && data.cleanDays <= 90
+        && data.resistedDays is int && data.resistedDays >= 0 && data.resistedDays <= 90
+        && data.slippedDays is int && data.slippedDays >= 0 && data.slippedDays <= 90
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 90
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 90
+        && data.totalCheckIns is int && data.totalCheckIns >= 0 && data.totalCheckIns <= 90
+        && data.cheersGiven is int && data.cheersGiven >= 0 && data.cheersGiven <= 5000
+        && data.lastCheckInDate is string
+        && data.lastCheckInDate.size() <= 10
+        && (data.lastCheckInDate == '' || isValidDateKey(data.lastCheckInDate))
+        && data.joinedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isZeroMemberStats(data) {
+      return data.cleanDays == 0
+        && data.resistedDays == 0
+        && data.slippedDays == 0
+        && data.currentStreak == 0
+        && data.bestStreak == 0
+        && data.totalCheckIns == 0
+        && data.cheersGiven == 0
+        && data.lastCheckInDate == '';
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 3
+        && tags.hasOnly([
+          'cafe_sem_acucar',
+          'fruta_no_lugar',
+          'agua_com_gas',
+          'festa_evento',
+          'recompensa',
+          'dica_boa'
+        ]);
+    }
+
+    function isValidCheckInPost(data, challengeId) {
+      return data.keys().hasAll([
+          'challengeId', 'authorId', 'authorName', 'dayNumber',
+          'dateKey', 'status', 'mood', 'note', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'challengeId', 'authorId', 'authorName', 'authorPhotoUrl', 'dayNumber',
+          'dateKey', 'status', 'mood', 'note', 'tags', 'hasPhoto', 'createdAt', 'updatedAt'
+        ])
+        && data.challengeId == challengeId
+        && isValidId(data.challengeId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 60
+        && isOptionalUrl(data, 'authorPhotoUrl')
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 90
+        && isValidDateKey(data.dateKey)
+        && data.status in ['clean', 'resisted', 'slipped']
+        && data.mood in ['great', 'calm', 'tough', 'tempted']
+        && data.note is string
+        && data.note.size() <= 600
+        && isValidTags(data.tags)
+        && isOptionalBool(data, 'hasPhoto')
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDailyPhoto(data, challengeId, photoId) {
+      return data.keys().hasAll([
+          'challengeId', 'postId', 'authorId', 'authorName',
+          'dayNumber', 'dateKey', 'imageDataUrl', 'caption',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'challengeId', 'postId', 'authorId', 'authorName',
+          'dayNumber', 'dateKey', 'imageDataUrl', 'caption',
+          'createdAt', 'updatedAt'
+        ])
+        && data.challengeId == challengeId
+        && isValidId(data.postId)
+        && photoId == data.postId
+        && data.authorId == request.auth.uid
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 60
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 90
+        && isValidDateKey(data.dateKey)
+        && data.imageDataUrl is string
+        && data.imageDataUrl.size() >= 32
+        && data.imageDataUrl.size() <= 240000
+        && data.imageDataUrl.matches('^data:image/(jpeg|webp|png);base64,.*')
+        && data.caption is string
+        && data.caption.size() <= 140
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPostComment(data, challengeId) {
+      return data.keys().hasAll([
+          'challengeId', 'postId', 'authorId', 'authorName', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'challengeId', 'postId', 'authorId', 'authorName', 'authorPhotoUrl', 'text', 'createdAt'
+        ])
+        && data.challengeId == challengeId
+        && isValidId(data.postId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 60
+        && isOptionalUrl(data, 'authorPhotoUrl')
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 300
+        && data.createdAt == request.time;
+    }
+
+    function isValidPostReaction(data, challengeId, reactionId) {
+      return data.keys().hasAll([
+          'challengeId', 'postId', 'userId', 'userName', 'type', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'challengeId', 'postId', 'userId', 'userName', 'type', 'createdAt', 'updatedAt'
+        ])
+        && data.challengeId == challengeId
+        && isValidId(data.postId)
+        && data.userId == request.auth.uid
+        && reactionId == data.postId + '_' + request.auth.uid
+        && data.userName is string
+        && data.userName.size() >= 1
+        && data.userName.size() <= 60
+        && data.type in ['forca', 'foco', 'boa', 'tmj']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // ---------- 1. Private User Profile (PII isolated) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoUrl', 'defaultMotivation', 'email', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------- 2. Per-User Challenge Index ----------
+    match /userChallenges/{userId}/items/{challengeId} {
+      allow get: if isValidId(userId) && isValidId(challengeId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerified() && isValidId(userId) && isValidId(challengeId) && isOwner(userId)
+        && isValidUserChallengeItem(incoming(), challengeId)
+        && incoming().joinedAt == request.time
+        && existsAfter(/databases/$(database)/documents/challenges/$(challengeId))
+        && (
+          (incoming().role == 'owner' && getAfter(/databases/$(database)/documents/challenges/$(challengeId)).data.createdBy == request.auth.uid) ||
+          (incoming().role == 'member' && existsAfter(/databases/$(database)/documents/challenges/$(challengeId)/members/$(request.auth.uid)))
+        );
+      allow update: if isVerified() && isValidId(userId) && isValidId(challengeId) && isOwner(userId)
+        && isValidUserChallengeItem(incoming(), challengeId)
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().role == existing().role
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'startDate']);
+      allow delete: if isVerified() && isValidId(userId) && isValidId(challengeId) && isOwner(userId);
+    }
+
+    // ---------- 3. Invite Code Lookup (get only, no list) ----------
+    match /challengeInvites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+      allow create: if isVerified() && isValidInviteCode(inviteCode)
+        && isValidChallengeInvite(incoming(), inviteCode)
+        && existsAfter(/databases/$(database)/documents/challenges/$(incoming().challengeId))
+        && getAfter(/databases/$(database)/documents/challenges/$(incoming().challengeId)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/challenges/$(incoming().challengeId)).data.inviteCode == inviteCode;
+      allow update: if false;
+      allow delete: if isVerified() && isValidInviteCode(inviteCode)
+        && existing().createdBy == request.auth.uid;
+    }
+
+    // ---------- 4. Shared Challenges ----------
+    match /challenges/{challengeId} {
+      allow get: if isValidId(challengeId) && isSignedIn()
+        && (isMember(challengeId) || existing().createdBy == request.auth.uid);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(challengeId)
+        && isValidChallenge(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(challengeId)
+        && isValidChallenge(incoming())
+        && existing().createdBy == request.auth.uid
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'rules', 'startDate', 'durationDays', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(challengeId)
+        && existing().createdBy == request.auth.uid;
+
+      // ---------- 4a. Group Members ----------
+      match /members/{memberId} {
+        allow get: if isValidId(challengeId) && isValidId(memberId) && isMember(challengeId);
+        allow list: if isMember(challengeId);
+        allow create: if isVerified() && isValidId(challengeId) && isValidId(memberId)
+          && isValidChallengeMember(incoming(), memberId)
+          && isZeroMemberStats(incoming())
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/challenges/$(challengeId))
+          && (
+            (incoming().role == 'owner'
+              && getAfter(/databases/$(database)/documents/challenges/$(challengeId)).data.createdBy == request.auth.uid
+              && getAfter(/databases/$(database)/documents/challenges/$(challengeId)).data.inviteCode == incoming().inviteCode) ||
+            (incoming().role == 'member'
+              && get(/databases/$(database)/documents/challenges/$(challengeId)).data.inviteCode == incoming().inviteCode)
+          );
+        allow update: if isVerified() && isValidId(challengeId) && isValidId(memberId)
+          && isValidChallengeMember(incoming(), memberId)
+          && isMember(challengeId)
+          && memberId == request.auth.uid
+          && incoming().userId == existing().userId
+          && incoming().role == existing().role
+          && incoming().inviteCode == existing().inviteCode
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'motivation', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'cleanDays', 'resistedDays', 'slippedDays', 'currentStreak',
+              'bestStreak', 'totalCheckIns', 'lastCheckInDate', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'cheersGiven', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerified() && isValidId(challengeId) && isValidId(memberId)
+          && isMember(challengeId)
+          && (
+            (memberId == request.auth.uid && existing().role == 'member') ||
+            isChallengeOwner(challengeId)
+          );
+      }
+
+      // ---------- 4b. Daily Check-In Posts ----------
+      match /posts/{postId} {
+        allow get: if isValidId(challengeId) && isValidId(postId) && isMember(challengeId);
+        allow list: if isMember(challengeId);
+        allow create: if isVerified() && isValidId(challengeId) && isValidId(postId)
+          && isValidCheckInPost(incoming(), challengeId)
+          && incoming().createdAt == request.time
+          && isMember(challengeId);
+        allow update: if isVerified() && isValidId(challengeId) && isValidId(postId)
+          && isValidCheckInPost(incoming(), challengeId)
+          && isMember(challengeId)
+          && existing().authorId == request.auth.uid
+          && incoming().challengeId == existing().challengeId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().dayNumber == existing().dayNumber
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'authorName', 'authorPhotoUrl', 'dateKey', 'status', 'mood', 'note', 'tags', 'hasPhoto', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(challengeId) && isValidId(postId)
+          && isMember(challengeId)
+          && (existing().authorId == request.auth.uid || isChallengeOwner(challengeId));
+      }
+
+      // ---------- 4c. Daily Progress Photos (Before/After Timeline) ----------
+      match /photos/{photoId} {
+        allow get: if isValidId(challengeId) && isValidId(photoId) && isMember(challengeId);
+        allow list: if isMember(challengeId);
+        allow create: if isVerified() && isValidId(challengeId) && isValidId(photoId)
+          && isValidDailyPhoto(incoming(), challengeId, photoId)
+          && incoming().createdAt == request.time
+          && isMember(challengeId)
+          && existsAfter(/databases/$(database)/documents/challenges/$(challengeId)/posts/$(incoming().postId));
+        allow update: if isVerified() && isValidId(challengeId) && isValidId(photoId)
+          && isValidDailyPhoto(incoming(), challengeId, photoId)
+          && isMember(challengeId)
+          && existing().authorId == request.auth.uid
+          && incoming().challengeId == existing().challengeId
+          && incoming().postId == existing().postId
+          && incoming().authorId == existing().authorId
+          && incoming().dayNumber == existing().dayNumber
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'authorName', 'dateKey', 'imageDataUrl', 'caption', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(challengeId) && isValidId(photoId)
+          && isMember(challengeId)
+          && (existing().authorId == request.auth.uid || isChallengeOwner(challengeId));
+      }
+
+      // ---------- 4d. Encouraging Comments ----------
+      match /comments/{commentId} {
+        allow get: if isValidId(challengeId) && isValidId(commentId) && isMember(challengeId);
+        allow list: if isMember(challengeId);
+        allow create: if isVerified() && isValidId(challengeId) && isValidId(commentId)
+          && isValidPostComment(incoming(), challengeId)
+          && isMember(challengeId)
+          && exists(/databases/$(database)/documents/challenges/$(challengeId)/posts/$(incoming().postId));
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(challengeId) && isValidId(commentId)
+          && isMember(challengeId)
+          && (existing().authorId == request.auth.uid || isChallengeOwner(challengeId));
+      }
+
+      // ---------- 4e. Motivating Reactions ----------
+      match /reactions/{reactionId} {
+        allow get: if isValidId(challengeId) && isValidId(reactionId) && isMember(challengeId);
+        allow list: if isMember(challengeId);
+        allow create: if isVerified() && isValidId(challengeId) && isValidId(reactionId)
+          && isValidPostReaction(incoming(), challengeId, reactionId)
+          && incoming().createdAt == request.time
+          && isMember(challengeId)
+          && exists(/databases/$(database)/documents/challenges/$(challengeId)/posts/$(incoming().postId));
+        allow update: if isVerified() && isValidId(challengeId) && isValidId(reactionId)
+          && isValidPostReaction(incoming(), challengeId, reactionId)
+          && isMember(challengeId)
+          && existing().userId == request.auth.uid
+          && incoming().challengeId == existing().challengeId
+          && incoming().postId == existing().postId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'userName', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(challengeId) && isValidId(reactionId)
+          && isMember(challengeId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,496 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII (email) and personal defaults. Readable and writable only by the owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "defaultMotivation": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "updatedAt"]
+    },
+    "UserChallengeItem": {
+      "title": "UserChallengeItem",
+      "description": "Owner-scoped index of challenge groups that a user belongs to.",
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "inviteCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["challengeId", "title", "inviteCode", "role", "startDate", "joinedAt"]
+    },
+    "ChallengeInvite": {
+      "title": "ChallengeInvite",
+      "description": "Lookup record mapping a 6-character uppercase invite code to a challengeId. Supports single-document get only.",
+      "type": "object",
+      "properties": {
+        "inviteCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inviteCode", "challengeId", "title", "createdBy", "createdAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Shared 30-day no-sugar challenge group metadata.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "rules": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "durationDays": {
+          "type": "integer"
+        },
+        "inviteCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "rules",
+        "startDate",
+        "durationDays",
+        "inviteCode",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChallengeMember": {
+      "title": "ChallengeMember",
+      "description": "Public group member profile and progress stats inside a challenge (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "inviteCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "motivation": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "cleanDays": {
+          "type": "integer"
+        },
+        "resistedDays": {
+          "type": "integer"
+        },
+        "slippedDays": {
+          "type": "integer"
+        },
+        "currentStreak": {
+          "type": "integer"
+        },
+        "bestStreak": {
+          "type": "integer"
+        },
+        "totalCheckIns": {
+          "type": "integer"
+        },
+        "cheersGiven": {
+          "type": "integer"
+        },
+        "lastCheckInDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "role",
+        "inviteCode",
+        "motivation",
+        "cleanDays",
+        "resistedDays",
+        "slippedDays",
+        "currentStreak",
+        "bestStreak",
+        "totalCheckIns",
+        "cheersGiven",
+        "lastCheckInDate",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "CheckInPost": {
+      "title": "CheckInPost",
+      "description": "Daily check-in post shared by a member inside a challenge group.",
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dayNumber": {
+          "type": "integer"
+        },
+        "dateKey": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["clean", "resisted", "slipped"]
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["great", "calm", "tough", "tempted"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "tags": {
+          "type": "array"
+        },
+        "hasPhoto": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "challengeId",
+        "authorId",
+        "authorName",
+        "dayNumber",
+        "dateKey",
+        "status",
+        "mood",
+        "note",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyPhoto": {
+      "title": "DailyPhoto",
+      "description": "Compressed daily progress photo for a member's before-and-after timeline, stored separately to keep feed posts lightweight.",
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "dayNumber": {
+          "type": "integer"
+        },
+        "dateKey": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 240000,
+          "pattern": "^data:image/(jpeg|webp|png);base64,"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "challengeId",
+        "postId",
+        "authorId",
+        "authorName",
+        "dayNumber",
+        "dateKey",
+        "imageDataUrl",
+        "caption",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Encouraging comment left by a group member on a check-in post.",
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["challengeId", "postId", "authorId", "authorName", "text", "createdAt"]
+    },
+    "PostReaction": {
+      "title": "PostReaction",
+      "description": "One motivating reaction per member per check-in post.",
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["forca", "foco", "boa", "tmj"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["challengeId", "postId", "userId", "userName", "type", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated from group-facing member docs."
+    },
+    "/userChallenges/{userId}/items/{challengeId}": {
+      "schema": { "$ref": "#/entities/UserChallengeItem" },
+      "description": "Per-user challenge membership index."
+    },
+    "/challengeInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ChallengeInvite" },
+      "description": "Invite code lookup documents for joining a friend's group."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/Challenge" },
+      "description": "Shared challenge group documents."
+    },
+    "/challenges/{challengeId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ChallengeMember" },
+      "description": "Group members and their progress counters."
+    },
+    "/challenges/{challengeId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/CheckInPost" },
+      "description": "Daily check-in posts inside a challenge group."
+    },
+    "/challenges/{challengeId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/DailyPhoto" },
+      "description": "Compressed daily progress photos for the before-and-after timeline."
+    },
+    "/challenges/{challengeId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Encouraging comments on check-in posts."
+    },
+    "/challenges/{challengeId}/reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/PostReaction" },
+      "description": "Motivating reactions on check-in posts."
+    }
+  }
+}

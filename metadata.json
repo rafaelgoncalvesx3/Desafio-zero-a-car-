@@ -1,0 +1,6 @@
+{
+  "name": "Zero 30 — Desafio Sem Açúcar",
+  "description": "Desafio de 30 dias sem açúcar para amigos postarem check-ins diários, trocarem incentivo em tempo real e acompanharem o progresso juntos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
